@@ -1,0 +1,26 @@
+Image Set,Block Size,Name,PSNR,SSIM,Total Time,Coding Time,Coding Rate
+KodakMnt,4x4,ldr-l-montage.png,57.1085,0.9998,0.5279,0.1841,51.2615
+KodakMnt,4x4,ldr-rgb-montage.png,44.8051,0.9945,1.0568,0.6674,14.1408
+KodakMnt,4x4,ldr-rgba-montage+ca.png,43.7492,0.9933,0.9342,0.5242,18.0032
+KodakMnt,4x4,ldr-rgba-montage+nca.png,40.0020,0.9787,1.3581,0.9376,10.0653
+KodakMnt,4x4,ldr-xy-montage.png,37.4612,0.9884,2.0719,1.5228,6.1972
+KodakMnt,5x5,ldr-l-montage.png,47.5210,0.9977,0.6086,0.2655,35.5487
+KodakMnt,5x5,ldr-rgb-montage.png,40.7274,0.9880,0.8788,0.4955,19.0456
+KodakMnt,5x5,ldr-rgba-montage+ca.png,39.8624,0.9859,0.8967,0.4875,19.3598
+KodakMnt,5x5,ldr-rgba-montage+nca.png,36.5659,0.9580,1.3745,0.9522,9.9108
+KodakMnt,5x5,ldr-xy-montage.png,31.9208,0.9589,2.2179,1.6721,5.6440
+KodakMnt,6x6,ldr-l-montage.png,41.2675,0.9902,0.6007,0.2604,36.2475
+KodakMnt,6x6,ldr-rgb-montage.png,37.5104,0.9765,0.7777,0.3953,23.8762
+KodakMnt,6x6,ldr-rgba-montage+ca.png,36.8635,0.9740,0.8503,0.4459,21.1628
+KodakMnt,6x6,ldr-rgba-montage+nca.png,34.2537,0.9365,1.2737,0.8535,11.0574
+KodakMnt,6x6,ldr-xy-montage.png,29.3501,0.9250,2.0353,1.4876,6.3440
+KodakMnt,8x8,ldr-l-montage.png,35.5019,0.9677,0.7486,0.4083,23.1134
+KodakMnt,8x8,ldr-rgb-montage.png,33.5490,0.9474,0.8508,0.4666,20.2266
+KodakMnt,8x8,ldr-rgba-montage+ca.png,33.0950,0.9428,0.9266,0.5217,18.0901
+KodakMnt,8x8,ldr-rgba-montage+nca.png,31.2337,0.8921,1.3209,0.9035,10.4449
+KodakMnt,8x8,ldr-xy-montage.png,26.4599,0.8526,2.1442,1.5890,5.9391
+KodakMnt,12x12,ldr-l-montage.png,30.5946,0.9044,0.7523,0.4115,22.9328
+KodakMnt,12x12,ldr-rgb-montage.png,29.5494,0.8768,0.7833,0.3995,23.6210
+KodakMnt,12x12,ldr-rgba-montage+ca.png,29.2723,0.8721,0.8521,0.4440,21.2549
+KodakMnt,12x12,ldr-rgba-montage+nca.png,28.0192,0.8098,1.1479,0.7297,12.9326
+KodakMnt,12x12,ldr-xy-montage.png,24.0021,0.7382,1.9471,1.3865,6.8065
