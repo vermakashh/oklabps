@@ -1,3 +1,4 @@
+// Copyright 2026 Akash Verma
 // SPDX-License-Identifier: Apache-2.0
 // ----------------------------------------------------------------------------
 // The image representation the metric works on, and the HDR display mapping

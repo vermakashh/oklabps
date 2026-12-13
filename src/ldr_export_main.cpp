@@ -1,3 +1,4 @@
+// Copyright 2026 Akash Verma
 // SPDX-License-Identifier: Apache-2.0
 // ----------------------------------------------------------------------------
 // Write display referred LDR images from an astcenc image.

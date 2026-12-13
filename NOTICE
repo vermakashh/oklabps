@@ -1,0 +1,44 @@
+oklabps
+Copyright 2026 Akash Verma
+
+This product includes software developed by Akash Verma, licensed under the
+Apache License, Version 2.0. See LICENSE for the full text.
+
+--------------------------------------------------------------------------------
+Third-party material bundled in this repository
+--------------------------------------------------------------------------------
+
+extern/stb_image.h, extern/stb_image_write.h
+    Copyright (c) 2017 Sean Barrett
+    Dual licensed: MIT License or public domain (Unlicense), at your option.
+    The full terms are at the end of each header. Vendored unmodified and
+    compiled through src/external.cpp.
+
+tools/fetch_corpus.py
+    Copyright 2019-2026 Arm Limited
+    Copyright 2026 Akash Verma
+    Apache License, Version 2.0.
+    Adapted from Test/astc_test_image_dl.py in ARM-software/astc-encoder. The
+    file naming, landscape canonicalization and non-correlated alpha
+    derangement are upstream's; the per-image greyscale output is a local
+    addition. See the module docstring for why the deviations are what they are.
+
+Test/Images/HDRIHaven/
+    Extracts of images from HDRI Haven (https://hdrihaven.com/), released under
+    CC0. See Test/Images/HDRIHaven/LICENSE.txt.
+
+Test/Images/Khronos/
+    Copyright (c) 2017 Khronos Group
+    MIT License. Extracts from the KhronosGroup/glTF-Asset-Generator test
+    suite. See Test/Images/Khronos/LICENSE.txt.
+
+Test/Images/Small/
+    Test image set laid out to match the ARM-software/astc-encoder corpus of
+    the same name, so that the astc_reference-*.csv files committed beside it
+    describe exactly these images.
+
+Test/Images/Kodak/, Test/Images/KodakSim/, Test/Images/KodakMnt/
+    The Kodak photographs themselves are NOT redistributed here. They are
+    downloaded on demand by tools/fetch_corpus.py; only the reference result
+    CSVs are committed. The upstream corpus terms apply to the downloaded
+    images and are not granted by this repository.

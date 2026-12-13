@@ -1,3 +1,4 @@
+// Copyright 2026 Akash Verma
 // SPDX-License-Identifier: Apache-2.0
 // ----------------------------------------------------------------------------
 // An Oklab error metric with contrast masking and p-norm pooling.

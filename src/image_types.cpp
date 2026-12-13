@@ -1,3 +1,4 @@
+// Copyright 2026 Akash Verma
 // SPDX-License-Identifier: Apache-2.0
 // ----------------------------------------------------------------------------
 // The HDR display mapping shared by the metric and the loader.

@@ -1,3 +1,4 @@
+// Copyright 2026 Akash Verma
 // SPDX-License-Identifier: Apache-2.0
 // ----------------------------------------------------------------------------
 // Oklab color space conversions for the perceptual scorer prototype.

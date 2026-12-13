@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright 2019-2026 Arm Limited
+# Copyright 2026 Akash Verma
 # SPDX-License-Identifier: Apache-2.0
 """Fetch the Kodak corpus and the sets derived from it.
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright 2026 Akash Verma
 # SPDX-License-Identifier: Apache-2.0
 """Report how well each metric agrees with SSIMULACRA2 and butteraugli.
 

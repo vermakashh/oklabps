@@ -1,3 +1,4 @@
+# Copyright 2026 Akash Verma
 # SPDX-License-Identifier: Apache-2.0
 # -----------------------------------------------------------------------------
 # oklabps - an Oklab perceptual error metric engine for ASTC compression flows.

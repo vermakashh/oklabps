@@ -652,3 +652,19 @@ tracks how adversarial the coverage is, not merely whether coverage exists.
 | `tools/README.md` | The validation harness, and what is left of the tuning study |
 | `docs/architecture.md` | The target layout and the scoring and validation pipelines |
 | `results/` | Comparison CSVs written by `compare.py` |
+| `LICENSE` | Apache License, Version 2.0 |
+| `NOTICE` | Attribution for the vendored and downloaded third-party material |
+
+## License
+
+Copyright 2026 Akash Verma.
+
+`oklabps` is licensed under the [Apache License, Version 2.0](LICENSE). Every
+source file carries an `SPDX-License-Identifier: Apache-2.0` tag, which is the
+same license astcenc uses, so the two compose without friction.
+
+Third-party material in the tree keeps its own terms, listed in [NOTICE](NOTICE):
+the vendored stb headers (MIT or public domain, Sean Barrett),
+`tools/fetch_corpus.py` (adapted from Arm's astcenc script, Apache-2.0), and the
+test corpora (CC0 for HDRI Haven, MIT for Khronos). The Kodak photographs are
+downloaded rather than redistributed, so nothing here grants rights to them.
