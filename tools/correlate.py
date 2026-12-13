@@ -28,7 +28,7 @@ Consumes the CSV written by tools/compare.py and answers two questions.
 2. The -perceptual A/B. For every image and block size, does the metric agree
    with the reference about whether -perceptual improved the image? PSNR is
    expected to disagree, because -perceptual trades measured error for visible
-   quality. That disagreement is the thing issue #846 is about.
+   quality. That disagreement is the thing perceptual reporting is about.
 
 Normal map rows are excluded from both, since the reference metrics model a
 human looking at a displayed color image and a normal map is never displayed.

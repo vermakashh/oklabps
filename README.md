@@ -4,7 +4,7 @@
 HDR, alpha, 3D volumes and normal maps.**
 
 A standalone engine. It speaks [astcenc][astcenc]'s flows and declarations, and was
-built against [issue #846][issue], *Support perceptual metric reporting*.
+built for perceptual metric reporting.
 
 `oklabps` takes the uncompressed source image, the astcenc round trip output,
 and the same declarations you gave astcenc, and reports an Oklab based
@@ -34,7 +34,6 @@ core carries no dependencies at all, so it can be read, tested and reasoned
 about without the loader, the CLI or anything vendored.
 
 [astcenc]: https://github.com/ARM-software/astc-encoder
-[issue]: https://github.com/ARM-software/astc-encoder/issues/846
 
 ## What it measures
 
@@ -62,111 +61,12 @@ same direction as PSNR.
 
 ## Architecture
 
-Three pieces, and one boundary that matters more than the others. The metric
-core owns no I/O, no CLI and no third party code — everything that touches the
-outside world sits on the other side of the line, which is what keeps the
-scoring logic testable on its own.
+Three pieces, and one boundary that matters more than the others: the metric
+core owns no I/O, no CLI and no third party code. [docs/architecture.md][arch]
+has the target layout, the shared-header rule the build enforces, and flowcharts
+for the scoring and validation pipelines.
 
-```
-        oklab-score                            oklab-export
-      (the metric CLI)                        (validation only)
-              │                                       │
-              ├────────────────────┐                  │
-              ▼                    ▼                  ▼
-    ┌────────────────────┐   ┌─────────────────────────────────┐
-    │   oklab_core       │   │           oklab_io              │
-    │   the metric       │◄──│  decode, slice stacks, swizzle, │
-    │                    │   │  slice naming, file formats     │
-    │   image + profile  │   └─────────────────────────────────┘
-    │   tone map         │                    │
-    │   masking, pooling │                    ▼
-    │   pyramid, HDR     │                stb_image
-    │   normal path      │
-    └────────────────────┘
-              ▲                               ▲
-              │                               │
-    links against nothing      the only target that
-    at all                     sees stb_image
-```
-
-Note which way the arrow points. `oklab_io` depends on `oklab_core`, never the
-reverse: the metric is the thing that defines what an image is, and the loader
-is one way of producing one. Four declarations sit on the core side of that
-line because both halves need them —
-
-| In `src/image_types.h` | Used by the metric for |
-|---|---|
-| the `image` type | slices, dimensions, channel count |
-| `color_profile` / `profile_is_hdr` | choosing the LDR, HDR and alpha paths |
-| `tone_map_hdr()` | the exposure sweep |
-| `compute_hdr_exposure()` | resolving an automatic fstop range |
-
-— and that header is deliberately the whole of what they share. It declares no
-file I/O, so the metric cannot reach for any. The build checks this rather than
-trusting it: `oklab_core` is linked against nothing, and adding a dependency to
-it fails loudly rather than quietly.
-
-### Scoring pipeline
-
-```mermaid
-flowchart TD
-    A["source + test images"] --> B["declared params<br/>profile, zdim, normal, components, swizzle"]
-    B --> C["load_image<br/>per slice decode, swizzle"]
-    C --> D["linear light RGBA, one buffer per slice"]
-    D --> E{"-normal?"}
-
-    E -->|yes| N1["decode to unit normals"]
-    N1 --> N2["angular error in degrees<br/>full resolution only, no pyramid"]
-    N2 --> N3["mean / worst, plus masked 1-norm and 4-norm"]
-
-    E -->|no| F["for each exposure in the mPSNR range"]
-    F --> G["to_display<br/>tone map at this fstop, LDR passes through"]
-    G --> H["for each pyramid scale"]
-    H --> I["for each volume slice"]
-    I --> J["linear sRGB to Oklab planes"]
-    J --> K["activity field from reference luma<br/>built before any low pass"]
-    K --> L["alpha aware low pass<br/>chroma heavily, luma optionally"]
-    L --> M["per texel error<br/>masked luma, masked chroma, raw alpha<br/>color scaled by coverage"]
-    M --> O["accumulate 1-norm, 4-norm, max"]
-    O --> P["pool scales, equal weight"]
-    P --> Q["geometric mean across exposures"]
-    Q --> R["OkScore in dB"]
-```
-
-Two loop orders in there are load bearing and are explained where they live in
-`src/oklab_metrics.cpp`: the activity field is built **before** the low pass, so masking
-sees the detail that actually does the masking; and exposures are combined as a
-**geometric** mean of per-exposure scores rather than one pooled bucket of
-texel errors, so no single exposure can dominate the sweep.
-
-### Validation pipeline
-
-`oklab-score` is the thing under test, so nothing in this path is allowed to share
-code with its scoring. The reference metrics are the libjxl binaries, and the
-only thing they share with the scorer is the image loader — deliberately, so
-that they see the same light rather than a second decoder's opinion of it.
-
-```mermaid
-flowchart LR
-    S["source image"] --> AE["astcenc round trip"]
-    AE --> T["test image"]
-    AE -.->|"PSNR, SSIM, mPSNR"| CSV
-
-    S --> PS["oklab-score"]
-    T --> PS
-    PS -->|"OkScore"| CSV["compare.py<br/>one CSV row per pair"]
-
-    S --> PB["oklab-export"]
-    T --> PB
-    PB --> DISP["display referred sRGB slices<br/>one per volume slice, one per fstop"]
-    DISP --> S2["ssimulacra2"]
-    DISP --> BA["butteraugli_main"]
-    S2 --> CSV
-    BA --> CSV
-
-    CSV --> CORR["correlate.py"]
-    CORR --> OUT["agreement tables<br/>rho per image, rho pooled, -perceptual A/B"]
-```
+[arch]: docs/architecture.md
 
 ## Build
 
@@ -528,8 +428,9 @@ alpha and the same metric goes to 0.971, above both astcenc metrics. It is a
 bookkeeping difference, not a disagreement about color — which is also why the
 alpha term remains unvalidated.
 
-**The `-perceptual` A/B** is what issue #846 is really about. For each image and
-block size, did the metric say `-perceptual` made the image better?
+**The `-perceptual` A/B** is what perceptual reporting is really about. For
+each image and block size, did the metric say `-perceptual` made the image
+better?
 
 | Metric | says better | agrees with S2 | agrees with butteraugli |
 |---|---|---|---|
@@ -546,9 +447,9 @@ The Oklab 4-norm hits 95% with SSIMULACRA2 and 88% with butteraugli — inside
 the band the two references occupy relative to each other.
 
 Meanwhile astcenc's own metrics say `-perceptual` helped in 5 cases out of 108,
-and agree with SSIMULACRA2 17% of the time. That is the reporting gap the issue
-describes, measured: a user turns on `-perceptual`, the encoder tells them the
-image got worse, and both independent perceptual references say it got better.
+and agree with SSIMULACRA2 17% of the time. That is the reporting gap,
+measured: a user turns on `-perceptual`, the encoder tells them the image got
+worse, and both independent perceptual references say it got better.
 
 ### Normal maps
 
@@ -606,28 +507,6 @@ aggregates the same slices.
 It also lifted HDR ranking from 0.9762 to 0.9832. An LDR image has one
 exposure, where the change is the identity, so every LDR score is untouched.
 
-### What this does and does not establish
-
-It establishes that the Oklab metric tracks two independent perceptual
-references across LDR linear, LDR sRGB, alpha and HDR flows, better than PSNR
-or SSIM do, and that it reproduces their verdict on `-perceptual` where astcenc
-does not. Butteraugli is the load bearing half of that, since it played no part
-in the tuning; SSIMULACRA2 did, so agreement with it is partly circular.
-
-It does not establish that any of the three is right. All three are models of a
-viewer, and no human looked at any of these images. It also says nothing about
-the alpha term or the 3D path, because neither reference can read them.
-
-There is a sharper version of that caveat, and the correlations above look more
-impressive than they are without it. **Both references are calibrated on a
-different distortion class than ASTC.** Their subjective training sets are
-image codec artifacts — JPEG, WebP, AVIF, JXL — which are DCT and wavelet
-ringing, blur and banding. ASTC produces fixed grid blocking, partition seams
-and endpoint quantization error. All three metrics are therefore extrapolating
-on this content, and agreement under extrapolation is weaker evidence than
-agreement in domain. It is still the best evidence available without opinion
-scores, but it is not the same thing.
-
 ## Known limits
 
 - **The tuning defaults are fitted, not derived.** They come from a grid search
@@ -672,11 +551,6 @@ scores, but it is not the same thing.
   better. With `-no-alpha` it does, at 0.971.
 - 31 images across all three corpora, one quality preset and one encoder build.
   The greyscale flow rests on a single image and the 3D flow on none.
-- **The reference build is not recorded.** Neither `ssimulacra2` nor
-  `butteraugli_main` reports a version, so nothing in `results/*.csv` ties a
-  row to the libjxl build that produced it. Everything quoted here used libjxl
-  0.11.1_3; a different build could move these numbers without anything in the
-  repo noticing.
 
 ## Files
 
@@ -692,4 +566,5 @@ scores, but it is not the same thing.
 | `tools/compare.py` | Runs the four way comparison over a corpus |
 | `tools/correlate.py` | Turns that CSV into the agreement tables |
 | `tools/README.md` | The validation harness, and where the tuning study's record lives |
+| `docs/architecture.md` | The target layout and the scoring and validation pipelines |
 | `results/` | Comparison CSV and reports, plus the earlier study |
