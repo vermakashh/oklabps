@@ -261,12 +261,18 @@ reference metrics rather than of the scorer:
 
 | Input type | Checked against |
 |---|---|
-| LDR linear / sRGB, greyscale | SSIMULACRA2 + butteraugli, 234 and 108 pairs |
-| HDR | SSIMULACRA2 + butteraugli, per tone mapped exposure, 60 pairs |
-| Color on an image with coverage | SSIMULACRA2 + butteraugli |
+| LDR colour, opaque | SSIMULACRA2 + butteraugli, 468 pairs |
+| Greyscale | SSIMULACRA2 + butteraugli, 300 pairs |
+| Colour on an image with coverage | SSIMULACRA2 + butteraugli, 156 pairs (120 linear, 36 sRGB) |
+| HDR | SSIMULACRA2 + butteraugli, per tone mapped exposure, 72 pairs |
 | **The alpha term itself** | **nothing — neither reference scores alpha** |
 | **3D volumes** | **nothing — no corpus, and neither reference reads volumes** |
 | Normal maps | astcenc's own angular error, exact to 2e-4 degrees |
+
+996 comparable pairs over 88 images in five corpora, plus 30 normal map pairs
+held out of the agreement tables. `Test/Images/Kodak` and `Test/Images/KodakSim`
+are downloaded by `tools/fetch_corpus.py` rather than committed; the rest are in
+the repository.
 
 ### HDR
 
@@ -406,8 +412,10 @@ reference tools are no longer reading linear data as though it were sRGB.
 
 ### Results
 
-234 pairs: 21 images across 5 flows, 6 block sizes, with and without
-`-perceptual`, at `-medium`. 216 comparable, 18 normal map.
+This section is `Test/Images/Small` alone, the corpus the defaults were fitted
+on. 234 pairs: 21 images across 5 flows, 6 block sizes, with and without
+`-perceptual`, at `-medium`. 216 comparable, 18 normal map. The four other
+corpora are in [Out of sample](#out-of-sample) below.
 
 **Ranking agreement**, as Spearman rho. `rho (img)` ranks settings within one
 image and then averages, which is the question an encoder actually asks.
@@ -471,16 +479,36 @@ Worst disagreement with astcenc: 0.000193 degrees
 ### Out of sample
 
 The tuning was fitted on `Test/Images/Small`, so agreement there is partly a
-measure of the fit. Two corpora that played no part in it:
+measure of the fit. Everything else below played no part in it:
 
-| Corpus | Images | PSNR vs S2 | PSNR vs BA | OkScore vs S2 | OkScore vs BA |
-|---|:-:|:-:|:-:|:-:|:-:|
-| Small — in sample, 256px photos | 18 | 0.9592 | 0.9580 | 0.9946 | 0.9890 |
-| **Khronos** — PBR game textures, 1024–2048px | 8 | 0.9607 | 0.9371 | **0.9939** | **0.9825** |
-| **HDRIHaven** — HDR environment maps | 5 | 0.6448 | 0.6490 | **0.9832** | **0.9730** |
+| Corpus | Images | Pairs | PSNR vs S2 | PSNR vs BA | OkScore vs S2 | OkScore vs BA |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| Small — in sample, 256px photos | 18 | 216 | 0.9592 | 0.9580 | 0.9946 | 0.9887 |
+| **Kodak** — 768×512 photographs | 24 | 288 | 0.9580 | 0.9627 | **0.9980** | **0.9950** |
+| **Kodak** — the same images as greyscale | 24 | 288 | 0.9913 | 0.9988 | 0.9913 | 0.9983 |
+| **KodakSim** — photographs carrying alpha | 4 | 48 | 0.9580 | 0.9580 | **1.0000** | **1.0000** |
+| **Khronos** — PBR game textures, 1024–2048px | 8 | 96 | 0.9607 | 0.9371 | **0.9939** | **0.9825** |
+| **HDRIHaven** — HDR environment maps | 5 | 60 | 0.6448 | 0.6490 | **0.9832** | **0.9748** |
 
 *(All four columns are Spearman rho (img). S2 is SSIMULACRA2, BA is
 butteraugli 3-norm.)*
+
+Out of sample evidence is now 61 images and 780 pairs, against 18 and 216 in
+sample. The defaults have not been refitted, so every row below the first is
+validation rather than fit.
+
+**Kodak is the main result.** 24 photographs at three times the resolution of
+`Small`, and colour agreement goes *up* rather than down — 0.9980 against
+SSIMULACRA2, above the in-sample 0.9946, with PSNR at 0.9580 on the same rows.
+Nothing in the fit saw these images.
+
+**Greyscale is where the metric stops winning.** The same 24 photographs scored
+as single channel put the Oklab metric and PSNR level at 0.9913 against
+SSIMULACRA2, and against butteraugli PSNR is very slightly ahead, 0.9988 to
+0.9983. That is the expected shape rather than a defect — strip chroma and most
+of what this metric models is gone — but it is worth stating plainly: **on
+greyscale there is currently no measured reason to prefer it over PSNR.** This
+could not be measured before, because `Small` has no greyscale the loader reads.
 
 Khronos is the same story as Small with none of the fit: different content
 (normal, metal-rough, emissive and occlusion maps rather than photographs) and
@@ -512,11 +540,54 @@ aggregates the same slices.
 It also lifted HDR ranking from 0.9762 to 0.9832. An LDR image has one
 exposure, where the change is the identity, so every LDR score is untouched.
 
+#### The `-perceptual` A/B holds out of sample
+
+The A/B table above is the claim most worth re-testing on unseen images, since
+it is a disagreement with astcenc rather than a correlation. Read the middle
+column first: it is the ceiling, the rate at which the two references agree
+with *each other* on the same rows.
+
+| Corpus | refs agree with each other | OkScore vs S2 | OkScore vs BA |
+|---|:-:|:-:|:-:|
+| Small — in sample | 89% | 90% | 84% |
+| **Kodak** | 83% | **87%** | **92%** |
+| **KodakSim** | 100% | **100%** | **100%** |
+| **Khronos** | 77% | **88%** | **90%** |
+
+On Kodak and Khronos the Oklab metric agrees with each reference *more often
+than the two references agree with one another*. astcenc's own metrics say
+`-perceptual` helped in **0 of 288** Kodak cases and 0 of 48 Khronos cases, so
+the reporting gap the A/B was built to measure is not an artefact of the fit
+corpus.
+
+#### Alpha: the split recommendation is confirmed
+
+Every corpus carrying alpha reproduces the same inversion, which is why the
+score is reported twice rather than once:
+
+| Corpus | `ok_score_db` img / pool | `-no-alpha` img / pool |
+|---|:-:|:-:|
+| Small | **0.9946** / 0.7791 | 0.9883 / **0.9706** |
+| KodakSim | **1.0000** / 0.9915 | 0.9860 / **0.9933** |
+| Khronos | **0.9939** / 0.8353 | 0.9869 / **0.9205** |
+
+The default score ranks settings *within* one texture better; `-no-alpha` ranks
+*across* a library better. That holds on three independent corpora now, so the
+guidance in [Known limits](#known-limits) is measured rather than inferred.
+
+One number there is worth noticing: KodakSim's pooled gap is 0.9915 against
+0.9933, nearly nothing, where Small's is 0.7791 against 0.9706. KodakSim's
+alpha is a photograph's own luminance or another photograph's, both smooth and
+well behaved; `Small`'s coverage is harsher. The alpha term's pooled penalty
+tracks how adversarial the coverage is, not merely whether coverage exists.
+
 ## Known limits
 
 - **The tuning defaults are fitted, not derived.** They come from a grid search
-  against SSIMULACRA2 over 204 round trip pairs from `Test/Images/Small`. That
-  search was in-sample, and SSIMULACRA2 is itself a proxy — its training sets
+  against SSIMULACRA2 over 204 round trip pairs from `Test/Images/Small` —
+  probably its LDR subset only, since `compare.py` enumerates 234 pairs there
+  today and 204 is exactly the 17 LDR images times two modes times six block
+  sizes. That search was in-sample, and SSIMULACRA2 is itself a proxy — its training sets
   contain JPEG, blur and noise, not block compression. The defaults sit on a
   broad plateau rather than a sharp peak, and the untuned first guess already
   scored within 0.02 Spearman of the tuned one, but no human opinion data is
@@ -548,7 +619,11 @@ exposure, where the change is the identity, so every LDR score is untouched.
 - Container formats (`.ktx`, `.ktx2`, `.dds`, `.astc`) and `.exr` are rejected
   rather than silently mishandled. Most of `Test/Images/Small`'s HDR and
   greyscale corpus is in those formats, which is why only `hdr-rgb-00.hdr`
-  appears above.
+  appears above. Two of them cannot be recovered by relaxing the loader either:
+  `Small/LDR-L` is a pair of 3D luminance volumes (64³ and 41³), which no
+  reference metric reads, and `Small/HDR-RGBA` is a pair of 16×16 fixtures that
+  Radiance `.hdr` cannot carry at all, having no alpha channel. Greyscale and
+  HDR coverage comes from `Kodak/LDR-L` and `HDRIHaven` instead.
 - The multi-scale pyramid weights every scale equally. Nothing yet justifies a
   trained weighting.
 - **The headline dB is not comparable between images**, for the alpha reason
@@ -556,8 +631,10 @@ exposure, where the change is the identity, so every LDR score is untouched.
   asks, but pooled across images the plain OkScore sits at 0.78–0.84, so
   "texture A scored 45 dB and texture B scored 40 dB" does not mean A looks
   better. With `-no-alpha` it does, at 0.971.
-- 31 images across all three corpora, one quality preset and one encoder build.
-  The greyscale flow rests on a single image and the 3D flow on none.
+- 88 images across five corpora, one quality preset (`-medium`) and one encoder
+  build (astcenc v6.0.0). The 3D flow still rests on no corpus at all. The
+  greyscale flow now has 25 images, but see the out of sample section: that is
+  also the flow where the metric shows no advantage over PSNR.
 
 ## Files
 
@@ -569,6 +646,7 @@ exposure, where the change is the identity, so every LDR score is untouched.
 | `src/image_loader.h/.cpp` | Declared-profile loading, slice stacks, swizzles |
 | `src/main.cpp` | The `oklab-score` CLI |
 | `src/ldr_export_main.cpp` | The `oklab-export` CLI, which feeds the reference metrics |
+| `tools/fetch_corpus.py` | Downloads the Kodak corpus and the sets derived from it |
 | `tools/compare.py` | Runs the four way comparison over a corpus |
 | `tools/correlate.py` | Turns that CSV into the agreement tables |
 | `tools/README.md` | The validation harness, and what is left of the tuning study |

@@ -2,6 +2,7 @@
 
 | Script | Purpose |
 |---|---|
+| `fetch_corpus.py` | Downloads the Kodak photographs and builds the greyscale and alpha sets derived from them. The pixels are not in this repository. |
 | `compare.py` | Round trips a corpus through astcenc and scores every pair four ways: astcenc's own PSNR/SSIM/mPSNR, the Oklab metric, SSIMULACRA2 and butteraugli. Writes one CSV row per pair. |
 | `correlate.py` | Turns that CSV into the agreement tables: Spearman rho per image and pooled, the `-perceptual` A/B, and the normal map check against astcenc. |
 
@@ -12,14 +13,71 @@ against something independent of it:
 ```sh
 brew install jpeg-xl          # provides ssimulacra2 and butteraugli_main
 
+python3 tools/fetch_corpus.py   # once; needs numpy and Pillow
 python3 tools/compare.py --astcenc /path/to/astcenc-native --out results/compare.csv
 python3 tools/correlate.py results/compare.csv --per-set
 ```
+
+`compare.py` takes one corpus directory at a time, so a full sweep is one run
+per set under `Test/Images`.
+
 
 `compare.py` leans on `oklab-export` to make the astcenc flows readable by the
 reference tools, which only understand a display referred 2D sRGB image pair.
 See the comparison section of the top level README for what that bridge does
 and why its output can be trusted.
+
+## The corpus
+
+`compare.py` reads one corpus directory at a time, picking up whichever of the
+`LDR-RGB`, `LDR-RGBA`, `LDRS-RGBA`, `LDR-L`, `LDR-XY`, `HDR-RGB` and `HDR-RGBA`
+subdirectories it finds. What each one contributes, at the default six block
+sizes:
+
+| Corpus | In the repo | Pairs | Role |
+|---|:-:|--:|---|
+| `Small` | yes | 234 | 256px photos, the original fit set |
+| `Kodak` | fetched | 576 | 24 photographs at 768x512, plus the same images as greyscale |
+| `KodakSim` | fetched | 48 | four images carrying real alpha coverage |
+| `Khronos` | yes | 108 | **held out** — PBR game textures, 1024-2048px |
+| `HDRIHaven` | yes | 60 | **held out** — HDR environment maps |
+
+The two held out sets are the only out of sample evidence there is. Fitting
+anything against them spends that, and nothing in the repository would then be
+able to measure a generalization gap, so `fetch_corpus.py` deliberately grows
+the fit side only.
+
+### Why Kodak is downloaded rather than committed
+
+The astcenc test suite treats the same corpus the same way, for the reason its
+own download script gives: *"to download test images that are available online,
+avoiding the need to duplicate them in the repository."* `fetch_corpus.py` is
+adapted from that script so the file names match — `Test/Images/Kodak` and
+`Test/Images/KodakSim` already hold `astc_reference-*.csv` files measured
+against exactly these images, and those names only line up if the landscape
+canonicalization and the non-correlated alpha pairings are upstream's. The
+pixel directories are gitignored; the reference CSVs beside them are not.
+
+Greyscale is the one deliberate deviation. Upstream produces it only as a
+single 4608x2048 montage, which is one sample; `fetch_corpus.py` writes per
+image greyscale as well, and leaves the montages behind `--montage`.
+
+### What `Small` cannot contribute
+
+Two of `Small`'s subdirectories look like coverage and are not:
+
+* `LDR-L` is two `.dds` files, and they are 3D luminance volumes — 64x64x64 and
+  41x41x41, `DDPF_LUMINANCE`. Neither reference metric reads a volume, so they
+  cannot enter the agreement tables whatever the loader does. Slicing them into
+  2D would yield many near identical 64px tiles, which is one sample's worth of
+  signal wearing a larger sample's clothing.
+* `HDR-RGBA` is two 16x16 `.ktx` fixtures, and Radiance `.hdr` has no alpha
+  channel at all, so there is no lossless path into a format the loader
+  accepts. This one is closed by the file format, not by effort.
+
+Both exist upstream to exercise container decoding, which this loader declines
+to do on purpose. That is why `Small` has no greyscale the scorer can read, and
+why `Kodak/LDR-L` is where the greyscale flow actually gets fitted.
 
 ## The tuning study
 
@@ -42,6 +100,12 @@ What it was fitted against matters more than how it was run:
   from two implementations of the same metric.
 * **One corpus, in-sample.** `Test/Images/Small` is both what the search fitted
   to and where the agreement tables score highest, which is not a coincidence.
+* **Probably narrower than "Small" suggests.** `compare.py` enumerates 234
+  pairs from `Test/Images/Small` today, not 204. 204 is exactly the LDR subset:
+  the 17 images of `LDR-RGB`, `LDR-RGBA` and `LDRS-RGBA`, times two
+  `-perceptual` modes, times six block sizes. That is arithmetic rather than
+  evidence — the scripts are gone and cannot confirm it — but if it holds, the
+  HDR and normal map paths were never in the fit at all.
 
 The search itself is gone. Its scripts were written against a pre-rewrite
 command line and had stopped running long before they were deleted, and
@@ -51,6 +115,9 @@ so what justifies the defaults today is the agreement `compare.py` measures,
 not the study that chose them.
 
 Rebuilding the study on top of `compare.py` would retire every caveat above at
-once. It is a separate job from the comparison itself.
+once. It is a separate job from the comparison itself, and `fetch_corpus.py` is
+the groundwork for it: a rebuilt search has 858 in sample pairs to fit against
+rather than 204, with greyscale and alpha coverage that did not previously
+exist, and `Khronos` plus `HDRIHaven` still untouched to score the result.
 
 [icm]: https://github.com/Ludicon/ic-metrics

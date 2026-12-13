@@ -3,3 +3,10 @@ results/roundtrip/
 *.o
 .DS_Store
 __pycache__/
+
+# Corpus fetched by tools/fetch_corpus.py, not redistributed here. The pixel
+# directories only; the astc_reference-*.csv files beside them are committed.
+Test/Images/Kodak/LDR-*/
+Test/Images/Kodak/PROVENANCE.txt
+Test/Images/KodakSim/LDR-*/
+Test/Images/KodakMnt/LDR-*/
