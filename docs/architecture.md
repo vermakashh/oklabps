@@ -55,6 +55,11 @@ once, in one quarantined file that can be configured or have its warnings
 silenced without loosening `-Wall -Wextra` on our own sources. astcenc does the
 same thing in `astcenccli_image_external.cpp`.
 
+The vendored headers are stb_image v2.34 and stb_image_write v1.19, by Sean
+Barrett, taken under the MIT alternative of their dual license. `external.cpp`
+carries the attribution, and the license block at the end of each header
+travels with the file.
+
 Owning the implementation is not the same as being the only file that includes
 the headers, and it is worth being exact about which. Both binaries also carry
 `extern/` on their include path and call `stbi_write_png` directly —

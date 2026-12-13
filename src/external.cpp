@@ -15,6 +15,14 @@
 // Nothing else in the tree may define STB_IMAGE_IMPLEMENTATION or
 // STB_IMAGE_WRITE_IMPLEMENTATION. Other files include the headers for their
 // declarations only.
+//
+// Attribution. Both headers are by Sean Barrett, Copyright (c) 2017 Sean
+// Barrett, and are available under MIT or as public domain; this project takes
+// the MIT alternative. The full license text, and the CREDITS block naming the
+// other contributors, sit at the end of each header and must stay there.
+//
+//   extern/stb_image.h        v2.34   https://github.com/nothings/stb
+//   extern/stb_image_write.h  v1.19   https://github.com/nothings/stb
 // ----------------------------------------------------------------------------
 
 // Drop the decoders the loader rejects anyway. image_loader.cpp accepts PNG,

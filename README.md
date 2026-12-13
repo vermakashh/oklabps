@@ -67,6 +67,7 @@ has the target layout, the shared-header rule the build enforces, and flowcharts
 for the scoring and validation pipelines.
 
 [arch]: docs/architecture.md
+[tools]: tools/README.md
 
 ## Build
 
@@ -91,6 +92,10 @@ built by the CMake project:
 | `astcenc` | [ARM's encoder][astcenc] | built from that repo | the round trip, plus its own PSNR, SSIM and mPSNR |
 | `ssimulacra2` | libjxl | `brew install jpeg-xl` | reference metric |
 | `butteraugli_main` | libjxl | `brew install jpeg-xl` | reference metric, the load bearing one |
+
+astcenc is Apache-2.0 and both libjxl binaries are BSD-3-Clause. Neither is
+linked or redistributed here — the harness only runs them — so installing them
+is the only thing they ask of you.
 
 Both references are deliberately the **upstream libjxl binaries rather than
 reimplementations**, for the reason given under
@@ -516,7 +521,9 @@ exposure, where the change is the identity, so every LDR score is untouched.
   broad plateau rather than a sharp peak, and the untuned first guess already
   scored within 0.02 Spearman of the tuned one, but no human opinion data is
   involved anywhere. The butteraugli agreement below is the first evidence that
-  is not circular, since butteraugli played no part in the tuning.
+  is not circular, since butteraugli played no part in the tuning. The search
+  itself cannot be re-run or audited: neither its scripts nor its output
+  survive in this repo, as [tools/README.md][tools] records.
 - **The 3D path is implemented and checked for self-consistency, not validated
   against a reference.** No 3D corpus exists in `Test/Images/Small`, and the 3D
   numbers above come from a volume synthesized out of four unrelated
@@ -562,9 +569,8 @@ exposure, where the change is the identity, so every LDR score is untouched.
 | `src/image_loader.h/.cpp` | Declared-profile loading, slice stacks, swizzles |
 | `src/main.cpp` | The `oklab-score` CLI |
 | `src/ldr_export_main.cpp` | The `oklab-export` CLI, which feeds the reference metrics |
-| `tests/invariants.sh` | The regression checks |
 | `tools/compare.py` | Runs the four way comparison over a corpus |
 | `tools/correlate.py` | Turns that CSV into the agreement tables |
-| `tools/README.md` | The validation harness, and where the tuning study's record lives |
+| `tools/README.md` | The validation harness, and what is left of the tuning study |
 | `docs/architecture.md` | The target layout and the scoring and validation pipelines |
-| `results/` | Comparison CSV and reports, plus the earlier study |
+| `results/` | Comparison CSVs written by `compare.py` |

@@ -23,29 +23,34 @@ and why its output can be trusted.
 
 ## The tuning study
 
-The masking and pooling defaults in `src/oklab_metrics.h` came from a grid
-search run by three scripts — `run_corpus.py`, `ablate.py` and `sweep.py` —
-which no longer exist. They targeted a pre-rewrite command line that took
-`<reference> <test>` with a `--srgb` / `--linear` flag, so they had stopped
-running long before they were removed.
+The masking and pooling defaults in `src/oklab_metrics.h` were fitted, not
+derived. A grid search walked the masking and pooling parameters over the 204
+round trips of `Test/Images/Small`, scored every configuration against a
+reference metric, and ranked them by within-block Spearman rho — within-block,
+because the question an encoder asks is which setting is best for one texture,
+not which texture is easier. A per-stage ablation then checked that each stage
+of the metric was earning its place.
 
-Their output is the part that mattered and it is still here:
+What it was fitted against matters more than how it was run:
 
-| Artefact | What it holds |
-|---|---|
-| `results/small.csv` | The corpus the search scored against |
-| `results/sweep.csv` | Every configuration tried, ranked by within-block rho |
-| `results/sweep.log` | The search as it ran |
-| `results/ablate.log` | The per-stage ablation |
+* **SSIMULACRA2, never human ratings.** No opinion data is involved anywhere in
+  this repository.
+* **A different SSIMULACRA2 from the one validating the metric today.** The
+  search scored against the [ic-metrics][icm] implementation at `57cf9b9`,
+  vendored at the time and since removed; validation now uses the libjxl
+  binaries. So the defaults and the numbers that currently justify them come
+  from two implementations of the same metric.
+* **One corpus, in-sample.** `Test/Images/Small` is both what the search fitted
+  to and where the agreement tables score highest, which is not a coincidence.
 
-Two things to carry whenever those defaults are cited. The search fitted to
-SSIMULACRA2, never to human ratings. And the SSIMULACRA2 it fitted against was
-the [ic-metrics][icm] implementation at `57cf9b9`, vendored at the time and
-since removed, where validation today uses the libjxl binaries — so the
-defaults and the numbers that currently justify them come from two different
-implementations of the same metric.
+The search itself is gone. Its scripts were written against a pre-rewrite
+command line and had stopped running long before they were deleted, and
+neither they nor their output were ever committed; `results/` holds the
+comparison CSV and nothing else. Nothing here can re-run or audit the search,
+so what justifies the defaults today is the agreement `compare.py` measures,
+not the study that chose them.
 
-Rebuilding the study on top of `compare.py` is a separate job from the
-comparison itself.
+Rebuilding the study on top of `compare.py` would retire every caveat above at
+once. It is a separate job from the comparison itself.
 
 [icm]: https://github.com/Ludicon/ic-metrics
