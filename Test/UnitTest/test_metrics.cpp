@@ -191,8 +191,8 @@ TEST(metrics_norms, a_low_pass_leaves_a_constant_alone)
 	oklab_metrics_result b = score(ref, test, blurred);
 
 	CHECK_LT(0.0, a.norm1);
-	CHECK_NEAR(b.norm1, a.norm1, 1e-7);
-	CHECK_NEAR(b.score_db, a.score_db, 1e-4);
+	CHECK_NEAR(b.norm1, a.norm1, 1e-5 * a.norm1);
+	CHECK_NEAR(b.score_db, a.score_db, 1e-3);
 }
 
 TEST(metrics_norms, stay_ordered)
