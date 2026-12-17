@@ -302,6 +302,17 @@ def main():
                              "metric moved; see tools/check_regression.py")
     args = parser.parse_args()
 
+    # --out is opened for writing before --check reads it, so the same path in
+    # both truncates the baseline and then holds the run to itself: the gate
+    # passes whatever the metric did, and the thing it was measured against is
+    # gone. Refuse the pair before the corpus run rather than after it.
+    if args.check and os.path.abspath(args.out) == os.path.abspath(args.check):
+        sys.exit("ERROR: --out and --check are the same file:\n"
+                 "    {}\n"
+                 "The run would overwrite the baseline and then compare it to "
+                 "itself.\nWrite the new CSV somewhere else."
+                 .format(os.path.abspath(args.out)))
+
     # Every one of these is a subprocess the harness cannot do without, so a
     # missing tool is a hard stop rather than a skipped column. Report all of
     # them at once with how to get each: the usual failure is a fresh clone on

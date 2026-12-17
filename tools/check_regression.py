@@ -203,11 +203,15 @@ def load_rows(path):
     A duplicate key is a hard error rather than a silent overwrite. compare.py
     enumerates each combination once, so a duplicate means the CSV was
     concatenated from several runs, and comparing it would quietly drop rows.
+
+    A file that cannot be opened, decoded or parsed is all the same answer to
+    the caller - there is no CSV here to judge - so all three leave by fail()
+    rather than as a traceback that an exit code would read as a regression.
     """
     try:
         with open(path, newline="") as handle:
             rows = list(csv.DictReader(handle))
-    except OSError as error:
+    except (OSError, csv.Error, UnicodeDecodeError) as error:
         fail("cannot read {}: {}".format(path, error))
 
     if not rows:
@@ -222,6 +226,15 @@ def load_rows(path):
         keyed[key] = row
 
     return keyed
+
+
+def columns_in(keyed):
+    """Return the set of column names one loaded CSV has.
+
+    DictReader gives every row the same keys, so any row is the header, and
+    load_rows has already refused a CSV with no rows in it.
+    """
+    return set(next(iter(keyed.values())))
 
 
 def report_findings(title, groups, limit):
@@ -252,16 +265,72 @@ def report_findings(title, groups, limit):
     return total
 
 
-def report_keys(label, keys, limit):
-    """Print a capped list of row keys under a one line heading."""
-    print("    {} row{} {}".format(len(keys), "" if len(keys) == 1 else "s", label))
-    for key in keys[:limit]:
-        print("      {}".format(format_key(key)))
+def report_names(label, names, limit):
+    """Print a capped list of names under a one line heading."""
+    print("    {} {}".format(len(names), label))
+    for name in names[:limit]:
+        print("      {}".format(name))
 
-    if len(keys) > limit:
-        print("      ... and {} more".format(len(keys) - limit))
+    if len(names) > limit:
+        print("      ... and {} more".format(len(names) - limit))
 
     print()
+
+
+def report_keys(label, keys, limit):
+    """Print a capped list of row keys under a one line heading."""
+    report_names(
+        "row{} {}".format("" if len(keys) == 1 else "s", label),
+        [format_key(key) for key in keys],
+        limit,
+    )
+
+
+def report_columns(old_columns, new_columns, limit):
+    """Report columns the comparison could not run, and return True if it fails.
+
+    compare_column can only skip a column that is not in both CSVs, so without
+    this a column that was renamed or dropped would take its own gate with it:
+    the run would report nothing and pass. A baseline column the candidate does
+    not have is therefore a failure, on the same reasoning as a missing row.
+
+    A column in neither CSV is not a failure - holding a run to a baseline
+    older than one of its columns is a normal thing to do - but it is printed,
+    because the gate is then narrower than the constants above make it look.
+
+    A candidate column the baseline lacks is ignored, like an added row: there
+    is nothing to hold it to yet.
+    """
+    gated = EXACT_COLUMNS + sorted(GATED_COLUMNS) + CONTEXT_COLUMNS
+
+    dropped = [c for c in gated if (c in old_columns) and (c not in new_columns)]
+    absent = [c for c in gated if (c not in old_columns) and (c not in new_columns)]
+
+    if absent:
+        report_names(
+            "column{} in neither CSV, not gated".format(
+                "" if len(absent) == 1 else "s"
+            ),
+            absent,
+            limit,
+        )
+
+    if not dropped:
+        return False
+
+    report_names(
+        "column{} in the baseline the candidate does not have".format(
+            "" if len(dropped) == 1 else "s"
+        ),
+        dropped,
+        limit,
+    )
+    print("    A column that is not in both CSVs cannot be compared, so this is")
+    print("    not an ungated column but an unrun gate. Rename it in this")
+    print("    script's constants as well, or rebuild the baseline, so that")
+    print("    dropping it is a decision rather than a silent pass.")
+    print()
+    return True
 
 
 def report_coverage(missing, added, subset, limit):
@@ -349,9 +418,15 @@ def check(
         if findings:
             gated_findings[column] = findings
 
+    context_abs, context_rel = CONTEXT_TOLERANCE
     context_findings = {}
     for column in CONTEXT_COLUMNS:
-        findings = compare_column(pairs, column, *CONTEXT_TOLERANCE)
+        findings = compare_column(
+            pairs,
+            column,
+            context_abs * tolerance_scale,
+            context_rel * tolerance_scale,
+        )
         if findings:
             context_findings[column] = findings
 
@@ -374,7 +449,17 @@ def check(
         "Gated: what the metric measured", gated_findings, max_report
     )
 
-    failed = report_coverage(missing, added, subset, max_report)
+    failed = report_columns(columns_in(old_rows), columns_in(new_rows), max_report)
+
+    if report_coverage(missing, added, subset, max_report):
+        failed = True
+
+    if not matched:
+        print("    No candidate row matches the baseline, so no column was")
+        print("    compared and this run proves nothing. Check --corpus and the")
+        print("    CSV paths.")
+        print()
+        failed = True
 
     if exact_count or gated_count:
         failed = True

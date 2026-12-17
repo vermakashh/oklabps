@@ -34,9 +34,14 @@ Run a corpus and gate it in one command:
 
 ```sh
 python3 tools/compare.py --astcenc /path/to/astcenc-native \
-    --corpus ./Test/Images/Small --out results/compare_small.csv \
+    --corpus ./Test/Images/Small --out results/new_small.csv \
     --check results/compare_small.csv
 ```
+
+`--out` must not be the baseline named by `--check`. It is opened for writing
+before the check reads it, so the same path in both would truncate the baseline
+and then hold the run to itself, which passes on any result. `compare.py`
+refuses that pair before it runs the corpus.
 
 ... or judge a CSV that already exists, which needs none of the tools:
 
@@ -66,7 +71,14 @@ Use `--subset` when the candidate is deliberately a partial run, such as a
 single block size. Without it, a baseline row the candidate does not cover is a
 failure — `compare.py` reports a comparison that threw and then writes its CSV
 anyway, so a row that silently stopped being produced would otherwise look
-exactly like a smaller run.
+exactly like a smaller run. A candidate that matches no baseline row at all
+fails either way: a partial run that overlaps the baseline nowhere is a wrong
+path rather than a smaller run, and it has compared nothing.
+
+A baseline column the candidate does not have is a failure for the same reason.
+A column missing from either CSV cannot be compared, so a renamed or dropped
+one would otherwise take its own gate with it and the run would pass with
+nothing holding that number down.
 
 ### Rebuilding a baseline
 

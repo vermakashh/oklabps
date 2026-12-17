@@ -114,6 +114,19 @@ static int run_tests(
 	{
 		printf("%d test(s) skipped by filter '%s'\n", skipped, filter);
 	}
+	if (!ran)
+	{
+		if (filter)
+		{
+			printf("ERROR: no test matched filter '%s'\n\n", filter);
+		}
+		else
+		{
+			printf("ERROR: no tests are registered\n\n");
+		}
+
+		return 2;
+	}
 
 	if (failed)
 	{
@@ -146,7 +159,8 @@ int main(
 			printf("Usage: oklab-test [--list] [--filter SUBSTRING]\n\n");
 			printf("Unit tests for oklab_core. With no arguments every test runs.\n");
 			printf("--filter keeps only the tests whose 'suite.name' contains\n");
-			printf("SUBSTRING. Exits 0 if every test passed and 1 otherwise.\n");
+			printf("SUBSTRING. Exits 0 if every test passed, 1 if any failed,\n");
+			printf("and 2 on a bad argument or if no test ran at all.\n");
 			return 0;
 		}
 

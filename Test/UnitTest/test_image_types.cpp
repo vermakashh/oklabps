@@ -115,7 +115,19 @@ TEST(hdr_exposure, ignores_black_texels)
 TEST(hdr_exposure, averages_over_every_slice)
 {
 	image volume = make_flat_image(4, 4, 3, 4, 0.18f, 0.18f, 0.18f, 1.0f);
+
+	size_t texels = volume.texels_per_slice();
+	for (size_t i = 0; i < texels; i++)
+	{
+		for (size_t c = 0; c < 3; c++)
+		{
+			volume.slices[0][4 * i + c] = 0.18f / 4.0f;
+			volume.slices[2][4 * i + c] = 0.18f * 4.0f;
+		}
+	}
+
 	CHECK_EQ_INT(compute_hdr_exposure(volume), 0);
+	CHECK_EQ_INT(compute_hdr_exposure(make_grey_image(4, 4, 0.18f / 4.0f)), 2);
 }
 
 TEST(image_struct, texel_count)
