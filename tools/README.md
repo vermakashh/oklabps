@@ -5,6 +5,7 @@
 | `fetch_corpus.py` | Downloads the Kodak photographs and builds the greyscale and alpha sets derived from them. The pixels are not in this repository. |
 | `compare.py` | Round trips a corpus through astcenc and scores every pair four ways: astcenc's own PSNR/SSIM/mPSNR, the Oklab metric, SSIMULACRA2 and butteraugli. Writes one CSV row per pair. |
 | `correlate.py` | Turns that CSV into the agreement tables: Spearman rho per image and pooled, the `-perceptual` A/B, and the normal map check against astcenc. |
+| `check_regression.py` | Holds a fresh `compare.py` CSV to a committed one and exits nonzero if the metric moved. This is the gate; the others only report. |
 
 Both reference metrics are the libjxl reference binaries, never a
 reimplementation — the point of the exercise is to check the Oklab metric
@@ -20,6 +21,59 @@ python3 tools/correlate.py results/compare.csv --per-set
 
 `compare.py` takes one corpus directory at a time, so a full sweep is one run
 per set under `Test/Images`.
+
+## The regression gate
+
+The CSVs under `results/` are not only a record of what the metric did. They
+are the baseline `check_regression.py` holds a new run to, which is what makes
+a refactor of `src/oklab_metrics.cpp` checkable at all: the scoring pipeline
+has no ground truth to be right against, so the only practical question is
+whether it still produces what it produced before.
+
+Run a corpus and gate it in one command:
+
+```sh
+python3 tools/compare.py --astcenc /path/to/astcenc-native \
+    --corpus ./Test/Images/Small --out results/compare_small.csv \
+    --check results/compare_small.csv
+```
+
+... or judge a CSV that already exists, which needs none of the tools:
+
+```sh
+python3 tools/check_regression.py new.csv results/compare_small.csv
+```
+
+It exits 0 when nothing moved, 1 on a regression, and 2 when a CSV could not
+be read. The columns fall into three groups and are treated differently:
+
+| Group | Columns | Treatment |
+|---|---|---|
+| Exact | dimensions, components, opacity, fstop range, bridge pairs | must match exactly |
+| Gated | `ok_score_db`, `ok_norm1`, `ok_norm4`, `ok_score_db_rgb`, the angular pair | per column tolerance |
+| Context | every `astcenc_*`, `s2_*` and `ba_*` column | reported, never gated |
+
+The context group is the one worth understanding. Those columns are produced
+by astcenc and the libjxl binaries, not by anything here. If they have moved
+then the round trips are not the same images any more, the Oklab columns beside
+them are entitled to have moved too, and the baseline is stale rather than the
+metric broken. The check says so before it says anything else, because that one
+finding explains away every other failure in the run. Pass `--strict-context`
+to fail on it as well, which is what you want on a machine whose toolchain is
+supposed to be pinned.
+
+Use `--subset` when the candidate is deliberately a partial run, such as a
+single block size. Without it, a baseline row the candidate does not cover is a
+failure — `compare.py` reports a comparison that threw and then writes its CSV
+anyway, so a row that silently stopped being produced would otherwise look
+exactly like a smaller run.
+
+### Rebuilding a baseline
+
+When a change is meant to move the metric, re-run `compare.py` without
+`--check` over every set and commit the CSVs in the same change as the code.
+The diff on `results/` is then the statement of what the change did to the
+score, which is the part worth reviewing.
 
 
 `compare.py` leans on `oklab-export` to make the astcenc flows readable by the
