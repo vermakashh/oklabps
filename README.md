@@ -39,7 +39,7 @@ cmake --build build
 ```
 
 CMake 3.17 and a C++17 compiler are the only requirements. The build produces
-four targets:
+five targets:
 
 | Target | What it is |
 |---|---|
@@ -47,6 +47,18 @@ four targets:
 | `oklab_io` | Image decoding and slice stack loading. The only target that sees `stb_image`. |
 | `oklab-score` | The scorer. |
 | `oklab-export` | Writes display referred images for the reference metrics used in validation. |
+| `oklab-test` | Unit tests for `oklab_core`. Links `oklab_core` and nothing else. |
+
+### Tests
+
+```sh
+./build/oklab-test                 # or, from the build directory, ctest
+```
+
+Sixty-odd tests, about ten milliseconds, no dependencies and no corpus: they
+build the images they score in memory. `-DOKLABPS_BUILD_TESTS=OFF` leaves them
+out. The separate regression gate that holds the scorer to the committed CSVs
+in `results/` is [tools/README.md][tools].
 
 [docs/architecture.md][arch] has the layout and the scoring and validation
 pipelines.
@@ -417,7 +429,8 @@ The published numbers came from libjxl 0.11.1_3 and astcenc v6.0.0.
 | `src/image_loader.h/.cpp` | Declared-profile loading, slice stacks, swizzles |
 | `src/main.cpp` | The `oklab-score` CLI |
 | `src/ldr_export_main.cpp` | The `oklab-export` CLI |
-| `tools/` | Corpus download and the comparison harness |
+| `Test/UnitTest/` | Unit tests for `oklab_core` |
+| `tools/` | Corpus download, the comparison harness and the regression gate |
 | `docs/architecture.md` | Layout, and the scoring and validation pipelines |
 | `results/` | Comparison CSVs |
 
