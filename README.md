@@ -49,9 +49,11 @@ four targets:
 | `oklab-export` | Writes display referred images for the reference metrics used in validation. |
 
 [docs/architecture.md][arch] has the layout and the scoring and validation
-pipelines.
+pipelines. [docs/ci.md][ci] has what is tested automatically, and what each
+tier of testing can and cannot catch.
 
 [arch]: docs/architecture.md
+[ci]: docs/ci.md
 
 ## Usage
 
@@ -417,9 +419,12 @@ The published numbers came from libjxl 0.11.1_3 and astcenc v6.0.0.
 | `src/image_loader.h/.cpp` | Declared-profile loading, slice stacks, swizzles |
 | `src/main.cpp` | The `oklab-score` CLI |
 | `src/ldr_export_main.cpp` | The `oklab-export` CLI |
+| `Test/oklab_test_functional.py` | Functional tests for the two CLIs |
 | `tools/` | Corpus download and the comparison harness |
 | `docs/architecture.md` | Layout, and the scoring and validation pipelines |
+| `docs/ci.md` | The test tiers, the build matrix, and what CI leaves out |
 | `results/` | Comparison CSVs |
+| `.github/workflows/` | Build, test and lint CI |
 
 ## License
 
