@@ -58,10 +58,34 @@ foreach(target oklab-score oklab-export)
 endforeach()
 
 # -----------------------------------------------------------------------------
+# Unit tests - oklab_core held to its own terms
+# -----------------------------------------------------------------------------
+
+option(OKLABPS_BUILD_TESTS "Build the oklab_core unit tests" ON)
+
+set(OKLABPS_WARNED_TARGETS oklab_core oklab_io oklab-score oklab-export)
+
+if(OKLABPS_BUILD_TESTS)
+    enable_testing()
+
+    add_executable(oklab-test
+        Test/UnitTest/test_harness.cpp
+        Test/UnitTest/test_oklab.cpp
+        Test/UnitTest/test_image_types.cpp
+        Test/UnitTest/test_metrics.cpp)
+
+    target_link_libraries(oklab-test PRIVATE oklab_core)
+
+    add_test(NAME unit COMMAND oklab-test)
+
+    list(APPEND OKLABPS_WARNED_TARGETS oklab-test)
+endif()
+
+# -----------------------------------------------------------------------------
 # Warnings - the build must stay clean
 # -----------------------------------------------------------------------------
 
-foreach(target oklab_core oklab_io oklab-score oklab-export)
+foreach(target ${OKLABPS_WARNED_TARGETS})
     if(NOT MSVC)
         target_compile_options(${target} PRIVATE -Wall -Wextra)
     endif()
