@@ -1,0 +1,227 @@
+# Copyright 2026 Akash Verma
+# SPDX-License-Identifier: Apache-2.0
+# -----------------------------------------------------------------------------
+# Build and test, modelled on astcenc's .github/workflows/build_test.yaml.
+#
+# What this project needs from CI is narrower than what astcenc needs, and the
+# difference is worth stating. astcenc fans out over ISA variants because it
+# ships four hand written SIMD backends that must agree; there is no SIMD here,
+# so the fan out is over compilers and word sizes instead - a float heavy metric
+# is where x87 excess precision, -ffast-math style reassociation and arm64's
+# fused multiply-add diverge, and the identity invariant in the functional tests
+# is sharp enough to catch it when they do.
+#
+# Three tiers run, cheapest first:
+#
+#   ctest        the oklab_core unit tests, in memory, no corpus
+#   functional   the two CLIs over the committed corpora
+#   sanitizers   both of the above under ASAN and UBSAN
+#
+# What does not run here is tools/compare.py. It needs an astcenc binary and the
+# two libjxl reference binaries, and the CSVs it is gated against were measured
+# with specific versions of all three; a hosted runner pulling whatever apt has
+# today would move the context columns and the gate would report a stale
+# baseline rather than a regression. That gate belongs on a machine with a
+# pinned toolchain, which is what tools/README.md says to use it on.
+# -----------------------------------------------------------------------------
+
+name: Build and test
+run-name: Build and test ${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+      - dev
+    paths-ignore:
+      - '**/*.md'
+  push:
+    branches:
+      - main
+      - dev
+    paths-ignore:
+      - '**/*.md'
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ubuntu x64 Clang
+            runner: ubuntu-24.04
+            cxx: clang++
+          - name: Ubuntu x64 GCC
+            runner: ubuntu-24.04
+            cxx: g++
+          - name: Ubuntu arm64 Clang
+            runner: ubuntu-24.04-arm
+            cxx: clang++
+          - name: macOS arm64 Clang
+            runner: macos-26
+            cxx: clang++
+    env:
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v6.3.0
+        with:
+          python-version: '3.12'
+
+      - name: Report the compiler
+        run: ${{ matrix.cxx }} --version
+
+      - name: Build release
+        run: |
+          cmake -S . -B build_rel -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=Release -DOKLABPS_BUILD_TESTS=ON
+          cmake --build build_rel -j4
+
+      - name: Build debug
+        run: |
+          cmake -S . -B build_dbg -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=Debug -DOKLABPS_BUILD_TESTS=ON
+          cmake --build build_dbg -j4
+
+      - name: Run unit tests (release)
+        run: ctest --no-tests=error --output-on-failure
+        working-directory: build_rel
+
+      - name: Run unit tests (debug)
+        run: ctest --no-tests=error --output-on-failure
+        working-directory: build_dbg
+
+      - name: Run functional tests
+        run: |
+          for CORPUS in Small Khronos HDRIHaven; do
+            python3 ./Test/oklab_test_functional.py \
+              --score ./build_rel/oklab-score \
+              --export ./build_rel/oklab-export \
+              --corpus "./Test/Images/${CORPUS}"
+          done
+
+      - name: Run functional tests (debug)
+        run: |
+          python3 ./Test/oklab_test_functional.py \
+            --score ./build_dbg/oklab-score \
+            --export ./build_dbg/oklab-export \
+            --corpus ./Test/Images/Small
+
+  build-test-windows:
+    name: Windows x64 MSVC
+    runs-on: windows-2022
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v6.3.0
+        with:
+          python-version: '3.12'
+
+      - name: Build release
+        run: |
+          cmake -S . -B build_rel -DOKLABPS_BUILD_TESTS=ON
+          cmake --build build_rel --config Release
+
+      - name: Build debug
+        run: |
+          cmake -S . -B build_dbg -DOKLABPS_BUILD_TESTS=ON
+          cmake --build build_dbg --config Debug
+
+      - name: Run unit tests (release)
+        run: ctest -C Release --no-tests=error --output-on-failure
+        working-directory: build_rel
+
+      - name: Run unit tests (debug)
+        run: ctest -C Debug --no-tests=error --output-on-failure
+        working-directory: build_dbg
+
+      - name: Run functional tests
+        run: |
+          python .\Test\oklab_test_functional.py `
+            --score .\build_rel\Release\oklab-score.exe `
+            --export .\build_rel\Release\oklab-export.exe `
+            --corpus .\Test\Images\Small
+
+  warnings-are-errors:
+    name: Warnings (${{ matrix.cxx }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [clang++, g++]
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Build with warnings as errors
+        env:
+          CXX: ${{ matrix.cxx }}
+        run: |
+          cmake -S . -B build_werror -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=Release -DOKLABPS_BUILD_TESTS=ON \
+            -DCMAKE_CXX_FLAGS="-Werror"
+          cmake --build build_werror -j4
+
+  sanitizers:
+    name: Sanitizer (${{ matrix.sanitizer }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sanitizer: ASAN
+            flags: -fsanitize=address -fno-omit-frame-pointer
+          - sanitizer: UBSAN
+            flags: -fsanitize=undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer
+    env:
+      CXX: clang++
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+      ASAN_OPTIONS: detect_leaks=1
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v6.3.0
+        with:
+          python-version: '3.12'
+
+      - name: Build with ${{ matrix.sanitizer }}
+        run: |
+          cmake -S . -B build_san -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo -DOKLABPS_BUILD_TESTS=ON \
+            -DCMAKE_CXX_FLAGS="${{ matrix.flags }}" \
+            -DCMAKE_EXE_LINKER_FLAGS="${{ matrix.flags }}"
+          cmake --build build_san -j4
+
+      - name: Run unit tests
+        run: ctest --no-tests=error --output-on-failure
+        working-directory: build_san
+
+      - name: Run functional tests
+        run: |
+          for CORPUS in Small Khronos; do
+            python3 ./Test/oklab_test_functional.py \
+              --score ./build_san/oklab-score \
+              --export ./build_san/oklab-export \
+              --corpus "./Test/Images/${CORPUS}"
+          done

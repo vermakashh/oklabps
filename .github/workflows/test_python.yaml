@@ -1,0 +1,89 @@
+# Copyright 2026 Akash Verma
+# SPDX-License-Identifier: Apache-2.0
+# -----------------------------------------------------------------------------
+# Python checks, modelled on astcenc's .github/workflows/build_test_py.yaml and
+# split out for the same reason: the Python here changes on its own schedule
+# from the C++, and running five platform builds to lint a script is waste.
+#
+# The scripts under tools/ are not auxiliary to this project. compare.py is what
+# produces the evidence in results/ and in the README's agreement tables, and
+# check_regression.py is what turns those CSVs from a record into a gate. A
+# NameError on a branch nobody exercised locally would fail a sweep an hour in,
+# or - worse - let one finish having silently skipped a set.
+#
+# What is gated is deliberately not everything pylint reports. Errors are
+# gated: an undefined name, a bad signature, a method that does not exist. The
+# convention and refactor categories are printed and not gated, because they
+# are opinions about style, and a CI job that fails on an opinion stops being
+# read. That split is the same one check_regression.py draws between its gated
+# columns and its context columns, for the same reason.
+# -----------------------------------------------------------------------------
+
+name: Test Python
+run-name: Test Python ${{ github.event_name == 'pull_request' && format('PR{0}', github.event.number) || github.ref_name }}
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+      - dev
+    paths:
+      - '**/*.py'
+      - 'requirements.txt'
+      - '.github/workflows/test_python.yaml'
+  push:
+    branches:
+      - main
+      - dev
+    paths:
+      - '**/*.py'
+      - 'requirements.txt'
+      - '.github/workflows/test_python.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  test-python:
+    name: Python checks
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v6.3.0
+        with:
+          python-version: '3.12'
+
+      - name: Get Python modules
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Byte compile
+        run: python -m compileall -q tools Test
+
+      - name: Run pycodestyle
+        run: python -m pycodestyle tools Test
+
+      - name: Run pylint (gated on errors)
+        env:
+          PYTHONPATH: tools
+        run: python -m pylint --recursive=y --errors-only tools Test
+
+      - name: Run pylint (full report, not gated)
+        if: always()
+        env:
+          PYTHONPATH: tools
+        run: python -m pylint --recursive=y tools Test || true
+
+      - name: Check the regression gate reads its baselines
+        run: |
+          for CSV in results/compare_*.csv; do
+            echo "== ${CSV}"
+            python3 tools/check_regression.py "${CSV}" "${CSV}"
+          done
