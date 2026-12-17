@@ -135,6 +135,63 @@ early once a level would fall below 8 texels on either axis, and the dB
 conversion floors the error at `1e-7`, which is the 140.0000 dB an identical
 pair scores.
 
+## Unit tests
+
+`Test/UnitTest/` holds the tests for `oklab_core`, built by default and run
+with `ctest` or by running `build/oklab-test` directly. They take about ten
+milliseconds, so there is no reason not to run them on every build.
+
+There is no test framework. `Test/UnitTest/test_harness.h` is a hundred lines
+of `TEST()` and `CHECK_*`, shaped like the gtest macros astcenc uses so that
+swapping to gtest later is mechanical, and written here rather than fetched
+because `oklab_core` links against nothing. A framework pulled in at configure
+time would make the one target that must stay dependency free the only one
+that cannot be built offline.
+
+That invariant is also what the test binary checks by existing. Its link line
+is `oklab_core` and nothing else, so the tests reach the metric without a
+decoder, a CLI or a framework in the way, and the day the core grows a
+dependency is the day this stops linking.
+
+### What belongs here and what belongs in the regression gate
+
+A perceptual metric has no ground truth, so almost nothing here asserts that a
+score is correct. The split is:
+
+| Tier | Answers | Breaks when |
+|---|---|---|
+| `Test/UnitTest/` | Does the code still hold its properties? | A refactor changes behaviour |
+| `tools/check_regression.py` | Does it still produce the same numbers? | Any change at all, tuning included |
+
+`src/oklab.h` is the exception and gets real conformance tests, because Oklab
+and the sRGB transfer function are both published. The primaries are checked
+against Ottosson's values, and the whole conversion is checked a second time
+against an independent two step route — the IEC sRGB-to-XYZ matrix followed by
+Ottosson's XYZ-to-LMS matrix — so that a typo in the fused nine constants in
+`oklab.h` cannot hide behind the same typo in the test.
+
+Everything else is a property that has to hold whatever the tuning says:
+
+- An image scored against itself is exactly 140 dB, at every scale and across
+  an HDR sweep.
+- The norms stay ordered, `1-norm <= 4-norm <= max`, pooled and per scale.
+- More damage never scores better.
+- A low pass leaves a constant alone, which is what a kernel summing to one
+  means and the only way the normalization is observable from outside.
+- A flat field pools to a single number, because its mean, its 4-norm and its
+  worst texel are the same texel.
+- The declared context — components, profile, fstop range, coverage gating —
+  arrives in the result it claims to describe, and opacity is measured from
+  the test image rather than believed from the channel count.
+- The shapes a corpus run never produces still work: one texel, one row, one
+  column, all black, fully transparent, a scale count of zero.
+
+The boundary between the two tiers is sharper than it looks. Truncating the
+Gaussian at two sigma instead of three changes every score in `results/`, and
+no property here notices, because a shorter kernel renormalized still sums to
+one and still leaves a constant alone. That is a tuning change, and tuning
+changes are exactly what the CSV baselines are for.
+
 ## Validation pipeline
 
 `oklab-score` is the thing under test, so nothing in this path is allowed to

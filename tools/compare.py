@@ -38,6 +38,8 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
+import check_regression
+
 # Corpus layout: directory name to the astcenc declarations it needs. The
 # profiles mirror the astcenc test suite, where the LDR-RGB and LDR-RGBA sets
 # exercise the linear path and the LDRS set exercises the sRGB path.
@@ -295,7 +297,21 @@ def main():
                         help="parallel comparisons; the work is all subprocesses")
     parser.add_argument("--keep-bridge", action="store_true",
                         help="keep the bridged slices instead of deleting them")
+    parser.add_argument("--check", metavar="REFERENCE_CSV",
+                        help="hold the result to a committed baseline and fail if the "
+                             "metric moved; see tools/check_regression.py")
     args = parser.parse_args()
+
+    # --out is opened for writing before --check reads it, so the same path in
+    # both truncates the baseline and then holds the run to itself: the gate
+    # passes whatever the metric did, and the thing it was measured against is
+    # gone. Refuse the pair before the corpus run rather than after it.
+    if args.check and os.path.abspath(args.out) == os.path.abspath(args.check):
+        sys.exit("ERROR: --out and --check are the same file:\n"
+                 "    {}\n"
+                 "The run would overwrite the baseline and then compare it to "
+                 "itself.\nWrite the new CSV somewhere else."
+                 .format(os.path.abspath(args.out)))
 
     # Every one of these is a subprocess the harness cannot do without, so a
     # missing tool is a hard stop rather than a skipped column. Report all of
@@ -356,6 +372,13 @@ def main():
     if failures:
         print("{} comparisons failed".format(len(failures)), file=sys.stderr)
         return 1
+
+    # Measuring and judging are kept apart, so --check is only a shortcut for
+    # the command the caller would otherwise run next. A run with a failed
+    # comparison returns above and never reaches here, because checking a CSV
+    # with rows missing would report the absence as a regression.
+    if args.check:
+        return check_regression.check(args.out, args.check)
 
     return 0
 
