@@ -55,7 +55,7 @@ sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools")
 )
 
-import compare
+import compare  # noqa: E402  pylint: disable=wrong-import-position
 
 IMAGE_SETS = compare.IMAGE_SETS
 SCORE_CEILING_DB = 140.0
